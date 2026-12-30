@@ -1,2 +1,6 @@
-Quarterly review follow-up
+End-of-December portfolio check-in:
 
+1. Revisit the STXWDM fee discrepancy (0.35% TER vs 0.25% TIC) and update my comparison sheet with the official MDD date.
+2. Check STX40 quarterly dividends inside EasyEquities taxable vs Standard Bank TFSA — specifically confirm how the 20% dividend withholding tax affects long-term compounding outside the TFSA.
+3. I should review my emergency-fund buffer before increasing any monthly ETF contribution next payday.
+4. Set a recurring calendar reminder to review my portfolio plan every 6 months instead of checking prices every week.

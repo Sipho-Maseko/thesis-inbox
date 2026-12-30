@@ -45,6 +45,11 @@ FEE_METRIC_PATTERN = re.compile(
 
 PERCENT_PATTERN = re.compile(r"\b\d+(?:\.\d+)?%")
 
+TAX_PERCENT_PATTERN = re.compile(
+    r"\b\d+(?:\.\d+)?%\s*(?:dividend\s+withholding\s+tax|withholding\s+tax|dwt|cgt|vat)\b",
+    re.IGNORECASE,
+)
+
 TFSA_AMBIGUITY_PATTERN = re.compile(
     r"(bill\s*b\s*34|r\s*46[,\s]?000|r\s*36[,\s]?000|other\s+tfsa|withdrawals?\s+don'?t)",
     re.IGNORECASE,
@@ -95,6 +100,21 @@ def _normalize_text(text: str) -> str:
     return re.sub(r"\s+", " ", cleaned).strip().lower()
 
 
+def _enclosing_line(raw_text: str, source_quote: str) -> str:
+    norm_quote = _normalize_text(source_quote)
+    if not norm_quote:
+        return source_quote
+    for line in raw_text.splitlines():
+        if norm_quote in _normalize_text(line):
+            stripped = line.strip()
+            # Expand only for list bullets or short lines so a long single-paragraph
+            # voice note doesn't bleed unrelated metrics (e.g. RA 27.5%) into TFSA tasks.
+            if re.match(r"^(?:[-*•]|\d+[.)])\s+", stripped) or len(stripped) <= 350:
+                return line
+            return source_quote
+    return source_quote
+
+
 def _parse_iso_date(value: Optional[str]) -> Optional[date]:
     if not value:
         return None
@@ -124,12 +144,15 @@ def _find_possible_duplicate(
     title: str,
     tickers: list[str],
     existing_items: list[dict[str, Any]],
+    source_quote: str = "",
 ) -> Optional[int]:
     if not existing_items:
         return None
 
-    candidate_tokens = _tokenize_title(title)
-    if not candidate_tokens:
+    candidate_title_tokens = _tokenize_title(title)
+    candidate_quote_norm = _normalize_text(source_quote)
+    candidate_quote_tokens = _tokenize_title(source_quote)
+    if not candidate_title_tokens and not candidate_quote_tokens:
         return None
     candidate_tickers = {t.upper() for t in tickers}
 
@@ -139,13 +162,6 @@ def _find_possible_duplicate(
     for existing in existing_items:
         if existing.get("is_done"):
             continue
-        existing_tokens = _tokenize_title(str(existing.get("title", "")))
-        if not existing_tokens:
-            continue
-
-        union = candidate_tokens | existing_tokens
-        overlap = candidate_tokens & existing_tokens
-        jaccard = len(overlap) / len(union)
 
         existing_tickers = {
             str(t).upper() for t in (existing.get("mentioned_tickers") or [])
@@ -153,8 +169,33 @@ def _find_possible_duplicate(
         shares_ticker = bool(candidate_tickers & existing_tickers)
         threshold = 0.45 if shares_ticker else 0.60
 
-        if jaccard >= threshold and jaccard > best_score:
-            best_score = jaccard
+        title_score = 0.0
+        existing_title_tokens = _tokenize_title(str(existing.get("title", "")))
+        if candidate_title_tokens and existing_title_tokens:
+            title_score = len(candidate_title_tokens & existing_title_tokens) / len(
+                candidate_title_tokens | existing_title_tokens
+            )
+
+        quote_score = 0.0
+        existing_quote_raw = str(existing.get("source_quote") or "")
+        if existing_quote_raw and candidate_quote_norm:
+            existing_quote_norm = _normalize_text(existing_quote_raw)
+            if min(len(candidate_quote_norm), len(existing_quote_norm)) >= 12 and (
+                candidate_quote_norm == existing_quote_norm
+                or candidate_quote_norm in existing_quote_norm
+                or existing_quote_norm in candidate_quote_norm
+            ):
+                quote_score = 1.0
+            else:
+                existing_quote_tokens = _tokenize_title(existing_quote_raw)
+                if candidate_quote_tokens and existing_quote_tokens:
+                    quote_score = len(
+                        candidate_quote_tokens & existing_quote_tokens
+                    ) / len(candidate_quote_tokens | existing_quote_tokens)
+
+        score = max(title_score, quote_score)
+        if score >= threshold and score > best_score:
+            best_score = score
             best_id = int(existing["id"])
 
     return best_id
@@ -213,7 +254,14 @@ def verify_item(
         add_reason("Market-timing phrasing converted to thesis check (not a sell/pause order)")
 
     # 5. Stale, undated, or conflicting fund fee/return figures
-    if FEE_METRIC_PATTERN.search(f"{title} {item.source_quote}"):
+    enclosing_line = (
+        _enclosing_line(raw_text, item.source_quote)
+        if quote_verified
+        else item.source_quote
+    )
+    cleaned_metric_text = TAX_PERCENT_PATTERN.sub("", f"{title} {enclosing_line}")
+    cleaned_quote = TAX_PERCENT_PATTERN.sub("", item.source_quote)
+    if FEE_METRIC_PATTERN.search(cleaned_metric_text):
         parsed_as_of = _parse_iso_date(item.data_as_of_date)
         if parsed_as_of is None:
             review_status = "needs_review"
@@ -223,7 +271,7 @@ def verify_item(
             add_reason(
                 f"Stale fund metric (as of {parsed_as_of.isoformat()}) — verify against latest MDD"
             )
-        pct_values = set(PERCENT_PATTERN.findall(item.source_quote))
+        pct_values = set(PERCENT_PATTERN.findall(cleaned_quote))
         if len(pct_values) >= 2:
             review_status = "needs_review"
             add_reason(
@@ -248,6 +296,7 @@ def verify_item(
         title=title,
         tickers=tickers,
         existing_items=existing_items or [],
+        source_quote=item.source_quote,
     )
 
     return VerifiedActionItem(

@@ -1,2 +1,8 @@
-ETF comparison notes
+Quick ETF comparison notes from Sunday reading (2026-12-27)
 
+- Satrix MSCI World Feeder (STXWDM): saw 0.35% TER and 0.01% TC on one platform, then another breakdown cited 0.25% TIC. Need to check the latest Minimum Disclosure Document (MDD) to confirm which figure is current and what date it is from.
+- Satrix S&P 500 Feeder (STX500): listed around 0.25% TER. Someone should compare actual US large-cap overlap % between STXWDM and STX500 so I don't think buying both equals diversification.
+- 10X Total World Stock Tracker Feeder Fund: targeting around 0.29% TER — double-check emerging markets weight vs STXWDM.
+- Satrix 40 (STX40): 0.10% TER, 0.05% TC, 0.15% TIC, pays quarterly dividends. Look at whether dividend-paying SA funds make more sense inside TFSA or EasyEquities taxable.
+- Unrelated reminder: fix VS Code font size later.
+- Still need to pull the factsheets sometime soon.

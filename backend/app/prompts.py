@@ -20,9 +20,10 @@ STRICT RULES — DO NOT VIOLATE:
   0.35% TER, 0.25% TIC). If a note asks whether a limit is enacted yet, create
   a verification task and flag `status_hint` as "needs_review".
 - Missing owner: ONLY set owner to "Me" when the note explicitly uses
-  first-person commitment language ("I need to", "I must", "my"). If passive
-  or ambiguous ("someone should", "need to check", "still need to"), set
-  `owner` to null and `status_hint` to "needs_review".
+  first-person commitment language ("I need to", "I must", "my"). If passive,
+  bare imperative, or ambiguous ("someone should", "need to check",
+  "still need to", "look at", "double-check", "check", "compare", "pull"),
+  set `owner` to null and `status_hint` to "needs_review".
 - Dates: Anchor all relative dates to the provided `note_date`.
   Resolve `due_date` (YYYY-MM-DD) ONLY when unambiguous. For vague phrases
   ("soon", "next payday", "next quarter"), keep `raw_date_phrase`, set
@@ -35,6 +36,8 @@ STRICT RULES — DO NOT VIOLATE:
   leave it null.
 - `source_quote` MUST be an exact, verbatim substring copied directly from
   the raw note. Do not paraphrase or clean up filler words inside the quote.
+  When a bullet or paragraph contains multiple sentences, include the entire
+  bullet so adjacent fee, TER/TC/TIC, tax, or date figures are never dropped.
 - Skip unrelated chores or banter (e.g. fixing fonts, grabbing water, sponsor
   reads) and increment `ignored_noise_count` instead of creating tasks.
 
@@ -44,6 +47,9 @@ BUCKETS:
 - etf_due_diligence: TER/TC/TIC audits, MDDs, factsheets, index overlap comparisons
 - retirement_long_term: Retirement Annuity (RA) or employer-fund planning
 - portfolio_admin: platform fees, emergency fund buffer, recurring review cadence
+- Bucket tie-breaker: For cross-account comparisons mentioning both TFSA and
+  taxable accounts, use `easyequities_taxable` if the focus is dividend
+  withholding tax or CGT outside the TFSA; otherwise use `standard_bank_tfsa`.
 """.strip()
 
 

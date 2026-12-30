@@ -116,7 +116,7 @@ def list_open_items_for_dedup(db_path: Path = DB_PATH) -> list[dict[str, Any]]:
     with _db(db_path) as conn:
         rows = conn.execute(
             """
-            SELECT id, title, mentioned_tickers_json, is_done
+            SELECT id, title, source_quote, mentioned_tickers_json, is_done
             FROM action_items
             WHERE is_done = 0
             ORDER BY id DESC;
@@ -124,6 +124,7 @@ def list_open_items_for_dedup(db_path: Path = DB_PATH) -> list[dict[str, Any]]:
         ).fetchall()
     return [
         {
+            "source_quote": row["source_quote"] or "",
             "id": row["id"],
             "title": row["title"],
             "mentioned_tickers": json.loads(row["mentioned_tickers_json"] or "[]"),
